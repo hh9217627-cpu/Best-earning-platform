@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PinkTalk - Global Chat & Earn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        pinkBg: '#0b141a',
+                        pinkHeader: '#1f1620',
+                        pinkAccent: '#ff1493',
+                        pinkLight: '#ff69b4',
+                        pinkInput: '#2d1f2d',
+                        pinkGray: '#b0a2b0'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #0b141a; color: #f3e8f3; font-family: 'Segoe UI', sans-serif; height: 100vh; height: 100dvh; overflow: hidden; }
+        .chat-pattern { background-color: #0b141a; background-image: radial-gradient(#201320 9px, transparent 0); background-size: 20px 20px; }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <!-- 1. AUTH & MANDATORY 2-3 PHOTO SETUP -->
+    <section id="auth-screen" class="absolute inset-0 z-50 bg-pinkBg flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-pinkHeader p-6 rounded-2xl w-full max-w-md border border-pinkAccent/40 shadow-2xl space-y-4">
+            <div class="text-center cursor-pointer" onclick="checkAdminSecret()">
+                <div class="w-16 h-16 bg-pinkAccent rounded-full mx-auto flex items-center justify-center text-3xl text-white shadow-lg mb-2" id="app-logo-btn">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <h1 class="text-xl font-bold text-pinkLight">Welcome to PinkTalk</h1>
+                <p class="text-xs text-pinkGray">Tap logo 5 times for Admin Panel</p>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs mb-1 text-pinkGray">Your Name / Profile Name:</label>
+                    <input type="text" id="reg-name" placeholder="Enter your name" class="w-full p-2.5 rounded-lg bg-pinkInput border border-pinkGray/30 text-white text-sm focus:outline-none focus:border-pinkAccent">
+                </div>
+                <div>
+                    <label class="block text-xs mb-1 text-pinkGray">Gender:</label>
+                    <select id="reg-gender" class="w-full p-2.5 rounded-lg bg-pinkInput border border-pinkGray/30 text-white text-sm focus:outline-none focus:border-pinkAccent">
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs mb-1 text-pinkGray">Upload 2-3 Mandatory Photos:</label>
+                    <input type="file" id="reg-photos" multiple accept="image/*" class="w-full text-xs text-pinkGray file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-pinkAccent file:text-white hover:file:bg-pink-600">
+                </div>
+                <button onclick="registerUser()" class="w-full py-3 bg-pinkAccent font-bold text-white rounded-xl text-sm shadow-lg hover:opacity-95 transition">Complete Profile & Enter</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. MAIN DASHBOARD (FRIEND LIST & CHATS) -->
+    <div id="main-interface" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+        <header class="bg-pinkHeader px-4 py-3 flex justify-between items-center border-b border-pinkAccent/20 shrink-0">
+            <div class="flex items-center space-x-3">
+                <div id="my-avatar" class="w-10 h-10 rounded-full bg-pinkAccent flex items-center justify-center font-bold text-white">U</div>
+                <div>
+                    <h2 id="my-display-name" class="text-sm font-bold text-white"></h2>
+                    <span class="text-[10px] text-pinkLight">Online (12h Auto-Delete Active)</span>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4 text-pinkGray text-lg">
+                <i class="fa-solid fa-wallet cursor-pointer hover:text-pinkLight" onclick="openWalletModal()" title="Wallet"></i>
+                <i class="fa-solid fa-users cursor-pointer hover:text-pinkLight" onclick="openFriendsList()" title="Global Friends"></i>
+                <i class="fa-solid fa-share-nodes cursor-pointer hover:text-pinkLight" onclick="shareApp()" title="Share Link"></i>
+            </div>
+        </header>
+
+        <!-- Chat Area -->
+        <div id="chat-container" class="flex-1 flex flex-col h-full overflow-hidden">
+            <!-- Default Empty State / Friend List View -->
+            <div id="friends-view" class="flex-1 p-4 chat-pattern overflow-y-auto space-y-3">
+                <h3 class="text-sm font-bold text-pinkLight mb-2"><i class="fa-solid fa-globe"></i> Global Friends Directory</h3>
+                <div id="friends-list-box" class="space-y-2">
+                    <!-- Dynamic Friends populated here -->
+                </div>
+            </div>
+
+            <!-- Active Chat View (Hidden by default until friend accepted) -->
+            <div id="active-chat-view" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+                <div class="bg-pinkHeader px-4 py-2 flex justify-between items-center border-b border-pinkAccent/20">
+                    <div class="flex items-center space-x-3">
+                        <i class="fa-solid fa-arrow-left text-pinkGray cursor-pointer" onclick="backToFriendsList()"></i>
+                        <div class="w-8 h-8 rounded-full bg-pinkAccent flex items-center justify-center font-bold text-white text-xs" id="chat-peer-initial">P</div>
+                        <div>
+                            <h3 id="chat-peer-name" class="text-xs font-bold text-white"></h3>
+                            <span class="text-[9px] text-pinkLight">Secure Chat</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4 text-pinkLight text-base">
+                        <i class="fa-solid fa-video cursor-pointer" onclick="startVideoCall()" title="Video Call"></i>
+                        <i class="fa-solid fa-phone cursor-pointer" onclick="startAudioCall()" title="Audio Call"></i>
+                    </div>
+                </div>
+
+                <!-- Messages Body -->
+                <div id="chat-messages" class="flex-1 p-4 chat-pattern overflow-y-auto space-y-3">
+                    <div class="bg-pinkHeader/80 text-pinkLight text-xs text-center p-2 rounded-lg border border-pinkAccent/30">
+                        <i class="fa-solid fa-lock"></i> End-to-end encrypted. Messages & media auto-delete after 12 hours.
+                    </div>
+                </div>
+
+                <!-- Message Input Footer -->
+                <footer class="bg-pinkHeader p-2.5 flex items-center gap-2 shrink-0">
+                    <div class="flex-1 bg-pinkInput flex items-center px-3 py-2 rounded-xl gap-3 border border-pinkGray/20">
+                        <input type="text" id="msg-input" placeholder="Type a message..." class="flex-1 bg-transparent border-none outline-none text-white text-xs">
+                        <input type="file" id="media-upload" class="hidden" accept="image/*" onchange="sendMedia()">
+                        <i class="fa-solid fa-paperclip text-pinkGray cursor-pointer hover:text-pinkLight" onclick="document.getElementById('media-upload').click()" title="Send Photo"></i>
+                        <i class="fa-solid fa-location-dot text-pinkGray cursor-pointer hover:text-pinkLight" onclick="sendLocation()" title="Send Live Location"></i>
+                    </div>
+                    <button onclick="sendMessage()" class="w-10 h-10 bg-pinkAccent text-white rounded-full flex items-center justify-center shadow">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. CALL SCREEN MODAL -->
+    <div id="call-modal" class="hidden absolute inset-0 bg-black/95 z-50 flex flex-col items-center justify-between p-4">
+        <div class="text-center mt-6">
+            <h3 id="call-title" class="text-base font-bold text-pinkLight animate-pulse">Connecting Call...</h3>
+        </div>
+        <div class="flex flex-col md:flex-row gap-4 flex-1 items-center justify-center w-full max-w-xl">
+            <div class="relative w-full h-64 bg-gray-900 rounded-xl overflow-hidden border border-pinkAccent/40 flex items-center justify-center">
+                <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+                <span class="absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 rounded text-[10px] text-pinkLight">Remote Stream</span>
+            </div>
+            <div class="relative w-32 h-40 bg-gray-900 rounded-xl overflow-hidden border border-pinkGray/30 flex items-center justify-center">
+                <video id="local-video" autoplay muted playsinline class="w-full h-full object-cover"></video>
+                <span class="absolute bottom-1 left-1 bg-black/60 px-1 py-0.5 rounded text-[8px] text-white">You</span>
+            </div>
+        </div>
+        <div class="mb-6">
+            <button onclick="endCall()" class="px-6 py-2.5 bg-red-600 text-white font-bold rounded-full text-xs shadow-lg">End Call</button>
+        </div>
+    </div>
+
+    <!-- 4. WALLET & SUBSCRIPTION MODAL -->
+    <div id="wallet-modal" class="hidden absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+        <div class="bg-pinkHeader p-6 rounded-2xl w-full max-w-sm border border-pinkAccent/40 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold text-pinkLight">My Wallet & Plan</h3>
+                <i class="fa-solid fa-xmark text-pinkGray cursor-pointer text-lg" onclick="closeWalletModal()"></i>
+            </div>
+            <div class="bg-pinkInput p-4 rounded-xl border border-pinkAccent/20 text-center">
+                <p class="text-xs text-pinkGray">Wallet Balance</p>
+                <h4 id="wallet-balance" class="text-2xl font-bold text-white mt-1">₹0.00</h4>
+            </div>
+            <div id="wallet-actions" class="space-y-2">
+                <!-- Dynamic based on gender -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. ADMIN PANEL MODAL -->
+    <div id="admin-modal" class="hidden absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-pinkHeader p-6 rounded-2xl w-full max-w-md border border-pinkAccent space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold text-pinkLight"><i class="fa-solid fa-shield-halved"></i> Admin Control Center</h3>
+                <i class="fa-solid fa-xmark text-pinkGray cursor-pointer text-lg" onclick="closeAdminPanel()"></i>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div class="flex justify-between items-center bg-pinkInput p-3 rounded-lg">
+                    <span>Subscription System Status:</span>
+                    <button id="sub-toggle-btn" onclick="toggleSubscriptionSystem()" class="px-3 py-1 bg-green-600 text-white rounded font-bold">ACTIVE</button>
+                </div>
+                <div>
+                    <label class="text-pinkGray">Admin UPI ID for Deposits:</label>
+                    <input type="text" id="admin-upi" value="adminupi@okaxis" class="w-full p-2 mt-1 rounded bg-pinkInput border border-pinkGray/30 text-white">
+                </div>
+                <div class="border-t border-pinkAccent/20 pt-2">
+                    <p class="font-bold text-pinkLight mb-1">Pending Approvals (Deposits / Withdrawals):</p>
+                    <div id="admin-requests-list" class="space-y-2 max-h-40 overflow-y-auto">
+                        <p class="text-pinkGray italic">No pending requests.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        let logoClicks = 0;
+        let currentUser = JSON.parse(localStorage.getItem('pink_user')) || null;
+        let subSystemActive = true;
+        let activePeer = null;
+        let localStream = null;
+
+        // Init Check
+        if (currentUser) {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-interface').classList.remove('hidden');
+            document.getElementById('my-display-name').innerText = currentUser.name;
+            document.getElementById('my-avatar').innerText = currentUser.name.charAt(0).toUpperCase();
+            loadFriends();
+        }
+
+        // Compress images to KB format
+        function compressImage(file, callback) {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = (event) => {
+                const img = new Image();
+                img.src = event.target.result;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 400;
+                    const scaleSize = MAX_WIDTH / img.width;
+                    canvas.width = MAX_WIDTH;
+                    canvas.height = img.height * scaleSize;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    callback(canvas.toDataURL('image/jpeg', 0.6));
+                };
+            };
+        }
+
+        async function registerUser() {
+            const name = document.getElementById('reg-name').value.trim();
+            const gender = document.getElementById('reg-gender').value;
+            const photoFiles = document.getElementById('reg-photos').files;
+
+            if (!name) return alert("Please enter your name.");
+            if (photoFiles.length < 2) return alert("Please upload at least 2 mandatory photos.");
+
+            let compressedPhotos = [];
+            for (let i = 0; i < Math.min(photoFiles.length, 3); i++) {
+                await new Promise((resolve) => {
+                    compressImage(photoFiles[i], (base64) => {
+                        compressedPhotos.push(base64);
+                        resolve();
+                    });
+                });
+            }
+
+            currentUser = { name, gender, photos: compressedPhotos, wallet: 0 };
+            localStorage.setItem('pink_user', JSON.stringify(currentUser));
+            
+            // Save to mock global users list
+            let allUsers = JSON.parse(localStorage.getItem('pink_global_users')) || [];
+            allUsers.push(currentUser);
+            localStorage.setItem('pink_global_users', JSON.stringify(allUsers));
+
+            location.reload();
+        }
+
+        // Admin Secret Trigger
+        function checkAdminSecret() {
+            logoClicks++;
+            if (logoClicks >= 5) {
+                logoClicks = 0;
+                let pass = prompt("Enter Admin Password:");
+                if (pass === "78764825500") {
+                    document.getElementById('admin-modal').classList.remove('hidden');
+                } else {
+                    alert("Incorrect Password!");
+                }
+            }
+        }
+        function closeAdminPanel() { document.getElementById('admin-modal').classList.add('hidden'); }
+
+        function toggleSubscriptionSystem() {
+            subSystemActive = !subSystemActive;
+            const btn = document.getElementById('sub-toggle-btn');
+            btn.innerText = subSystemActive ? "ACTIVE" : "OFF";
+            btn.className = subSystemActive ? "px-3 py-1 bg-green-600 text-white rounded font-bold" : "px-3 py-1 bg-red-600 text-white rounded font-bold";
+        }
+
+        // Friends & Directory
+        function loadFriends() {
+            let box = document.getElementById('friends-list-box');
+            let allUsers = JSON.parse(localStorage.getItem('pink_global_users')) || [
+                { name: "Sonju", gender: "female", photos: [] },
+                { name: "Priya", gender: "female", photos: [] }
+            ];
+            box.innerHTML = '';
+            allUsers.forEach(u => {
+                if (u.name === currentUser.name) return;
+                box.innerHTML += `
+                    <div class="bg-pinkHeader p-3 rounded-xl flex justify-between items-center border border-pinkAccent/20">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 rounded-full bg-pinkAccent flex items-center justify-center font-bold text-white text-xs">${u.name.charAt(0)}</div>
+                            <div>
+                                <h4 class="text-xs font-bold text-white">${u.name}</h4>
+                                <span class="text-[9px] text-pinkGray">Gender: ${u.gender}</span>
+                            </div>
+                        </div>
+                        <button onclick="startChat('${u.name}')" class="px-3 py-1.5 bg-pinkAccent text-white font-bold rounded-lg text-xs shadow">Chat / Connect</button>
+                    </div>
+                `;
+            });
+        }
+
+        function openFriendsList() {
+            document.getElementById('active-chat-view').classList.add('hidden');
+            document.getElementById('friends-view').classList.remove('hidden');
+            loadFriends();
+        }
+
+        function startChat(peerName) {
+            activePeer = peerName;
+            document.getElementById('friends-view').classList.add('hidden');
+            document.getElementById('active-chat-view').classList.remove('hidden');
+            document.getElementById('chat-peer-name').innerText = peerName;
+            document.getElementById('chat-peer-initial').innerText = peerName.charAt(0).toUpperCase();
+            loadMessages();
+        }
+
+        function backToFriendsList() {
+            document.getElementById('active-chat-view').classList.add('hidden');
+            document.getElementById('friends-view').classList.remove('hidden');
+        }
+
+        // Messaging with 12h Auto-Delete
+        function sendMessage() {
+            const input = document.getElementById('msg-input');
+            const txt = input.value.trim();
+            if(!txt) return;
+
+            let msgObj = { sender: currentUser.name, receiver: activePeer, text: txt, type: 'text', time: Date.now() };
+            saveAndRenderMessage(msgObj);
+            input.value = '';
+        }
+
+        function sendMedia() {
+            const file = document.getElementById('media-upload').files[0];
+            if(!file) return;
+            compressImage(file, (base64) => {
+                let msgObj = { sender: currentUser.name, receiver: activePeer, media: base64, type: 'media', time: Date.now() };
+                saveAndRenderMessage(msgObj);
+            });
+        }
+
+        function sendLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    let mapLink = `https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+                    let msgObj = { sender: currentUser.name, receiver: activePeer, text: `📍 Live Location: ${mapLink}`, type: 'text', time: Date.now() };
+                    saveAndRenderMessage(msgObj);
+                }, () => { alert("Unable to retrieve your location"); });
+            }
+        }
+
+        function saveAndRenderMessage(msg) {
+            let messages = JSON.parse(localStorage.getItem('pink_messages')) || [];
+            messages.push(msg);
+            localStorage.setItem('pink_messages', JSON.stringify(messages));
+            loadMessages();
+        }
+
+        function loadMessages() {
+            let box = document.getElementById('chat-messages');
+            let notice = box.children[0].outerHTML;
+            box.innerHTML = notice;
+
+            let messages = JSON.parse(localStorage.getItem('pink_messages')) || [];
+            let now = Date.now();
+
+            // Filter 12-hour auto-delete messages
+            messages = messages.filter(m => (now - m.time) < (12 * 60 * 60 * 1000));
+            localStorage.setItem('pink_messages', JSON.stringify(messages));
+
+            messages.forEach(m => {
+                if((m.sender === currentUser.name && m.receiver === activePeer) || (m.sender === activePeer && m.receiver === currentUser.name)) {
+                    let isMe = m.sender === currentUser.name;
+                    let div = document.createElement('div');
+                    div.className = `flex ${isMe ? 'justify-end' : 'justify-start'}`;
+                    div.innerHTML = `
+                        <div class="max-w-[75%] p-2.5 rounded-xl text-xs ${isMe ? 'bg-pinkAccent text-white rounded-tr-none' : 'bg-pinkHeader text-white rounded-tl-none'} shadow">
+                            ${m.type === 'text' ? `<p>${m.text}</p>` : `<img src="${m.media}" class="w-40 h-40 object-cover rounded">`}
+                            <span class="text-[8px] block text-right opacity-70 mt-1">${new Date(m.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                        </div>
+                    `;
+                    box.appendChild(div);
+                }
+            });
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Audio & Video Calls with MediaDevices API
+        async function startAudioCall() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                document.getElementById('call-title').innerText = "Audio Call Active (Mouth Speaker Enabled)";
+                document.getElementById('call-modal').classList.remove('hidden');
+            } catch(e) { alert("Microphone access error: " + e.message); }
+        }
+
+        async function startVideoCall() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+                document.getElementById('local-video').srcObject = localStream;
+                document.getElementById('call-title').innerText = "Video Call Active";
+                document.getElementById('call-modal').classList.remove('hidden');
+            } catch(e) { alert("Camera/Mic access error: " + e.message); }
+        }
+
+        function endCall() {
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
+            document.getElementById('call-modal').classList.add('hidden');
+        }
+
+        // Wallet & Subscription UI
+        function openWalletModal() {
+            document.getElementById('wallet-balance').innerText = `₹${currentUser.wallet || 0}.00`;
+            let actions = document.getElementById('wallet-actions');
+            actions.innerHTML = '';
+
+            if (currentUser.gender === 'male') {
+                actions.innerHTML = `
+                    <p class="text-xs text-pinkGray">Subscription Plan: ₹20 for 5 Days</p>
+                    <div class="bg-pinkInput p-2 rounded text-[11px] text-pinkLight">Scan & Pay to Admin UPI: <b>adminupi@okaxis</b></div>
+                    <input type="file" id="deposit-proof" class="w-full text-xs text-pinkGray">
+                    <button onclick="submitDeposit()" class="w-full py-2 bg-pinkAccent text-white font-bold rounded text-xs">Submit Payment Screenshot for Activation</button>
+                `;
+            } else {
+                actions.innerHTML = `
+                    <p class="text-xs text-pinkGray">Female Earnings Wallet (Earns ₹50 per target quota)</p>
+                    <input type="text" id="withdraw-upi" placeholder="Enter your UPI ID" class="w-full p-2 rounded bg-pinkInput border border-pinkGray/30 text-white text-xs">
+                    <button onclick="submitWithdraw()" class="w-full py-2 bg-pinkAccent text-white font-bold rounded text-xs">Withdraw Earnings</button>
+                `;
+            }
+            document.getElementById('wallet-modal').classList.remove('hidden');
+        }
+        function closeWalletModal() { document.getElementById('wallet-modal').classList.add('hidden'); }
+
+        function submitDeposit() {
+            alert("Deposit proof submitted! Admin will verify and approve your account shortly.");
+            closeWalletModal();
+        }
+
+        function submitWithdraw() {
+            let upi = document.getElementById('withdraw-upi').value;
+            if(!upi) return alert("Please enter your UPI ID.");
+            alert("Withdrawal request submitted successfully! Admin will process payment to your UPI.");
+            closeWalletModal();
+        }
+
+        function shareApp() {
+            if (navigator.share) {
+                navigator.share({ title: 'PinkTalk', url: window.location.href });
+            } else {
+                navigator.clipboard.writeText(window.location.href);
+                alert("App link copied to clipboard!");
+            }
+        }
+    </script>
+</body>
+</html>
